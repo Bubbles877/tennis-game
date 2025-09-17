@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>クラシック テニスゲーム</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(45deg, #2E8B57, #228B22);
+            font-family: 'Courier New', monospace;
+            color: white;
+        }
+
+        .game-container {
+            text-align: center;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
+        }
+
+        #gameCanvas {
+            border: 3px solid white;
+            background: #006400;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .score {
+            font-size: 24px;
+            margin: 10px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .controls {
+            margin-top: 15px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .game-over {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 100;
+        }
+
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🎾 クラシック テニスゲーム</h1>
+        <div class="score">
+            <span>プレイヤー1: <span id="score1">0</span></span>
+            <span style="margin: 0 30px;">VS</span>
+            <span>プレイヤー2: <span id="score2">0</span></span>
+        </div>
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+        <div class="controls">
+            <div><strong>プレイヤー1:</strong> W/S キーで上下移動</div>
+            <div><strong>プレイヤー2:</strong> ↑/↓ キーで上下移動</div>
+            <div><strong>スペースキー:</strong> ゲーム開始/一時停止</div>
+        </div>
+
+        <div id="gameOver" class="game-over">
+            <h2 id="winnerText"></h2>
+            <button onclick="resetGame()">もう一度プレイ</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let gameState = {
+            isPlaying: false,
+            isPaused: false,
+            gameOver: false,
+            winner: null
+        };
+
+        let score = {
+            player1: 0,
+            player2: 0
+        };
+
+        const paddle = {
+            width: 15,
+            height: 80,
+            speed: 6
+        };
+
+        let player1 = {
+            x: 10,
+            y: canvas.height / 2 - paddle.height / 2,
+            dy: 0
+        };
+
+        let player2 = {
+            x: canvas.width - paddle.width - 10,
+            y: canvas.height / 2 - paddle.height / 2,
+            dy: 0
+        };
+
+        let ball = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            radius: 8,
+            dx: 5,
+            dy: 3,
+            speed: 5
+        };
+
+        const keys = {};
+
+        document.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+
+            if (e.key === ' ') {
+                e.preventDefault();
+                if (!gameState.isPlaying && !gameState.gameOver) {
+                    startGame();
+                } else if (gameState.isPlaying) {
+                    togglePause();
+                }
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        function startGame() {
+            gameState.isPlaying = true;
+            gameState.isPaused = false;
+            resetBall();
+            gameLoop();
+        }
+
+        function togglePause() {
+            gameState.isPaused = !gameState.isPaused;
+        }
+
+        function resetGame() {
+            score.player1 = 0;
+            score.player2 = 0;
+            gameState.gameOver = false;
+            gameState.winner = null;
+            gameState.isPlaying = false;
+            document.getElementById('gameOver').style.display = 'none';
+            updateScore();
+            resetBall();
+            resetPaddles();
+            draw();
+        }
+
+        function resetBall() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.dx = (Math.random() > 0.5 ? 1 : -1) * ball.speed;
+            ball.dy = (Math.random() - 0.5) * ball.speed;
+        }
+
+        function resetPaddles() {
+            player1.y = canvas.height / 2 - paddle.height / 2;
+            player2.y = canvas.height / 2 - paddle.height / 2;
+        }
+
+        function updatePaddles() {
+            if (keys['w'] && player1.y > 0) {
+                player1.y -= paddle.speed;
+            }
+            if (keys['s'] && player1.y < canvas.height - paddle.height) {
+                player1.y += paddle.speed;
+            }
+
+            if (keys['arrowup'] && player2.y > 0) {
+                player2.y -= paddle.speed;
+            }
+            if (keys['arrowdown'] && player2.y < canvas.height - paddle.height) {
+                player2.y += paddle.speed;
+            }
+        }
+
+        function updateBall() {
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+
+            if (ball.y <= ball.radius || ball.y >= canvas.height - ball.radius) {
+                ball.dy = -ball.dy;
+            }
+
+            if (ball.x <= player1.x + paddle.width &&
+                ball.y >= player1.y &&
+                ball.y <= player1.y + paddle.height &&
+                ball.dx < 0) {
+                ball.dx = -ball.dx;
+                let relativeIntersectY = (player1.y + (paddle.height / 2)) - ball.y;
+                let normalizedRelativeIntersectionY = (relativeIntersectY / (paddle.height / 2));
+                ball.dy = normalizedRelativeIntersectionY * ball.speed * -1;
+            }
+
+            if (ball.x >= player2.x - ball.radius &&
+                ball.y >= player2.y &&
+                ball.y <= player2.y + paddle.height &&
+                ball.dx > 0) {
+                ball.dx = -ball.dx;
+                let relativeIntersectY = (player2.y + (paddle.height / 2)) - ball.y;
+                let normalizedRelativeIntersectionY = (relativeIntersectY / (paddle.height / 2));
+                ball.dy = normalizedRelativeIntersectionY * ball.speed * -1;
+            }
+
+            if (ball.x < 0) {
+                score.player2++;
+                updateScore();
+                checkGameOver();
+                if (!gameState.gameOver) {
+                    resetBall();
+                }
+            }
+
+            if (ball.x > canvas.width) {
+                score.player1++;
+                updateScore();
+                checkGameOver();
+                if (!gameState.gameOver) {
+                    resetBall();
+                }
+            }
+        }
+
+        function checkGameOver() {
+            if (score.player1 >= 5) {
+                gameState.gameOver = true;
+                gameState.winner = 'プレイヤー1';
+                endGame();
+            } else if (score.player2 >= 5) {
+                gameState.gameOver = true;
+                gameState.winner = 'プレイヤー2';
+                endGame();
+            }
+        }
+
+        function endGame() {
+            gameState.isPlaying = false;
+            document.getElementById('winnerText').textContent = `${gameState.winner} の勝利！`;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+
+        function updateScore() {
+            document.getElementById('score1').textContent = score.player1;
+            document.getElementById('score2').textContent = score.player2;
+        }
+
+        function draw() {
+            ctx.fillStyle = '#006400';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.setLineDash([5, 15]);
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = 'white';
+            ctx.fillRect(player1.x, player1.y, paddle.width, paddle.height);
+            ctx.fillRect(player2.x, player2.y, paddle.width, paddle.height);
+
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fillStyle = 'white';
+            ctx.fill();
+
+            if (!gameState.isPlaying && !gameState.gameOver) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.font = '24px Courier New';
+                ctx.textAlign = 'center';
+                ctx.fillText('スペースキーでゲーム開始', canvas.width / 2, canvas.height / 2 + 50);
+            }
+
+            if (gameState.isPaused) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.font = '24px Courier New';
+                ctx.textAlign = 'center';
+                ctx.fillText('一時停止中', canvas.width / 2, canvas.height / 2);
+            }
+        }
+
+        function gameLoop() {
+            if (!gameState.isPlaying || gameState.gameOver) return;
+
+            if (!gameState.isPaused) {
+                updatePaddles();
+                updateBall();
+            }
+
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        draw();
+    </script>
+</body>
+</html>
